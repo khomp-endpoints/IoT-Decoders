@@ -1,0 +1,45 @@
+function decodeUplink(input) {
+  return {
+    data: Decode(input.fPort, input.bytes, input.variables)
+  };
+}
+
+function Decode(fPort, bytes, variables) {
+  if (!bytes || bytes.length === 0) return {};
+
+  var modelo = "DTL-485-Pluviometro-6P";
+
+  // Porta 2: Telemetria Principal (Pluviômetro)
+  if (fPort === 2) {
+    var pulsosTotais = ((bytes[3] << 24) | (bytes[4] << 16) | (bytes[5] << 8) | bytes[6]) >>> 0;
+
+    return {
+      BatV: parseFloat((((bytes[0] << 8 | bytes[1]) & 0x3FFF) / 1000).toFixed(3)),
+      pulsos_totais: pulsosTotais,
+      chuva_mm: parseFloat((pulsosTotais * 0.2).toFixed(1)),
+      modelo: modelo
+    };
+  }
+
+  // Porta 5: Versão de Firmware e Frequência
+  if (fPort === 5) {
+    var bandas = {
+      0x01: "EU868", 0x02: "US915",   0x03: "IN865",   0x04: "AU915",
+      0x05: "KZ865", 0x06: "RU864",   0x07: "AS923",   0x08: "AS923_1",
+      0x09: "AS923_2", 0x0A: "AS923_3", 0x0B: "CN470", 0x0C: "EU433",
+      0x0D: "KR920", 0x0E: "MA869",   0x0F: "AS923_4"
+    };
+
+    var firmVer = (bytes[1] & 0x0F) + '.' + ((bytes[2] >> 4) & 0x0F) + '.' + (bytes[2] & 0x0F);
+
+    return {
+      modelo: modelo,
+      versao_firmware: firmVer,
+      banda_frequencia: bandas[bytes[3]] || "DESCONHECIDO",
+      sub_banda: bytes[4] === 0xFF ? "NULO" : String(bytes[4] + 1),
+      BatV: parseFloat(((bytes[5] << 8 | bytes[6]) / 1000).toFixed(3))
+    };
+  }
+
+  return {};
+}
